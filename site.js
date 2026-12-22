@@ -105,17 +105,23 @@ function setupFlow() {
   const play = document.querySelector('#flow-toggle');
   const tau = 2 * Math.PI;
   const count = 168;
-  const palette = [
-    ['#345baa', '#76adff'],
-    ['#a33255', '#ff7895'],
-    ['#af7233', '#ffcb78'],
+  // Each tube has its own rhythm within a common seamless loop.
+  const tubes = [
+    { colors: ['#345baa', '#76adff'], beats: 3, lag: .4, swing: .44 },
+    { colors: ['#a33255', '#ff7895'], beats: 4, lag: 1.2, swing: .35 },
+    { colors: ['#af7233', '#ffcb78'], beats: 2, lag: -.66, swing: .55 },
   ];
-  const lines = palette.map((colors, k) =>
+  const lines = tubes.map(({ colors }, k) =>
     Array.from({ length: count }, (_, i) => {
       const s = i * tau / count;
       const angle = k * tau / 3 - s;
-      const r = 1.25 + .72 * Math.cos(angle);
-      return { x: r * Math.cos(s), y: r * Math.sin(s), z: .72 * Math.sin(angle), colors };
+      const q = Math.cos(angle);
+      const r = 1.265 + .72 * q;
+      const z = .72 * Math.sin(angle);
+      return {
+        cos: Math.cos(s), sin: Math.sin(s), r, rz: r * z, colors,
+        bend: .5 * (1 - .5 * q * q), skew: -.27 * Math.sin(angle),
+      };
     }));
   const segments = lines.flatMap(line => line.map((start, i) =>
     ({ start, end: line[(i + 1) % count] })));
@@ -124,27 +130,29 @@ function setupFlow() {
   let width, height;
   function draw() {
     if (!width || !height) return;
-    const phase = time * tau;
-    const a = .5 * Math.sin(phase);
-    const b = .36 * Math.cos(phase);
-    const cp = Math.cos(.23), sp = Math.sin(.23);
-    for (const line of lines) {
+    const phase = (time + .75) * tau;
+    const drift = .31 * Math.sin(2 * phase);
+    const lift = .2 * Math.cos(3 * phase);
+    for (const [k, line] of lines.entries()) {
+      const { beats, lag, swing } = tubes[k];
+      const pulse = beats * phase + lag +
+        swing * (Math.sin((beats + 1) * phase + 1.6 * lag) - Math.sin(1.6 * lag));
+      const stretch = Math.sin(pulse);
+      const curl = Math.cos(pulse);
       for (const p of line) {
-        // Use a fixed frame throughout. The two transverse standing waves
-        // are successive shears, each with determinant one. The last shear
-        // preserves depth differences at crossings. Advecting the whole
-        // field by this flow Φ solves ∂t B = curl(u × B), u = ∂t Φ ∘ Φ⁻¹.
-        const y0 = cp * p.y - sp * p.z;
-        const z0 = sp * p.y + cp * p.z;
-        const x = p.x + a * Math.cos(1.95 * y0);
-        const y = y0 + b * Math.cos(1.65 * x);
-        p.u = 1.35 * x - .253;
-        p.v = -y;
-        p.depth = z0 + .25 * Math.sin(phase + x + .5 * y);
+        // In each disjoint tube, r → r + d(s,t) and z → rz/(r+d)
+        // preserve r dr ds dz. Two shared shears carry the linked cores
+        // through a weaker background current. The camera stays fixed.
+        const r = p.r + p.bend * stretch + p.skew * curl;
+        const y = r * p.sin;
+        const x = r * p.cos + drift * Math.cos(1.85 * y);
+        p.u = 1.44 * x - .2;
+        p.v = -y - lift * Math.cos(1.65 * x);
+        p.depth = p.rz / r;
       }
     }
-    const scale = Math.min(width / 6.65, height / 4.74);
-    const radius = scale * .11;
+    const scale = Math.min(width / 7.5, height / 5.4);
+    const radius = scale * .12;
     ctx.clearRect(0, 0, width, height);
     ctx.save();
     ctx.translate(width / 2, height / 2);
@@ -177,7 +185,7 @@ function setupFlow() {
   let tick = 0;
   let last = 0;
   function advance(now) {
-    if (last) time = (time + Math.min(now - last, 80) / 9800) % 1;
+    if (last) time = (time + Math.min(now - last, 80) / 22000) % 1;
     last = now;
     slider.value = Math.round(time * 1000);
     draw();
