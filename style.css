@@ -263,10 +263,10 @@ h2 { font-size: clamp(2.4rem, 5vw, 4rem); line-height: 1.05; letter-spacing: -.0
 #sudoku span:nth-child(n+19):nth-child(-n+27), #sudoku span:nth-child(n+46):nth-child(-n+54) { border-bottom-color: var(--blue); }
 #sudoku span:nth-child(n+73) { border-bottom: 0; }
 #sudoku .clue { background: #37588a; }
-#sudoku .answer { color: var(--red); opacity: 0; }
-#sudoku.solved .answer { opacity: 1; }
+#sudoku .answer { color: transparent; }
+#sudoku.solved .answer { color: var(--red); }
 @media (prefers-reduced-motion: no-preference) {
-  #sudoku .answer { transition: opacity .58s ease-in-out; }
+  #sudoku .answer { transition: color .58s ease-in-out; }
   #sudoku.solved .answer { transition-delay: var(--delay); }
 }
 .wiring { padding: 15px clamp(1rem, 3vw, 2.5rem); }
@@ -309,7 +309,7 @@ h2 { font-size: clamp(2.4rem, 5vw, 4rem); line-height: 1.05; letter-spacing: -.0
   gap: .55em;
 }
 .unit-edges::before { content: ""; width: 1.45em; height: 3px; background: #ff9c9c; border-radius: 2px; }
-.papers #show-clique { min-width: 4.3em; }
+.papers #show-clique { min-width: 4.6em; justify-content: center; text-align: center; }
 .wiring rect { fill: #719eff0b; stroke: #bccdf17d; stroke-dasharray: 4 6; }
 .strands path { stroke-linecap: round; stroke-width: 6; }
 .steps { fill: #b8ccef; }

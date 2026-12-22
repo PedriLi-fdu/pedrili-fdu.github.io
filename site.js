@@ -106,9 +106,9 @@ function setupFlow() {
   const tau = 2 * Math.PI;
   const count = 168;
   const palette = [
-    ['#244787', '#629bf6', '#cceaff'],
-    ['#962c50', '#f26282', '#ffd1d1'],
-    ['#a3612e', '#ffbb60', '#fff3c6'],
+    ['#345baa', '#76adff'],
+    ['#a33255', '#ff7895'],
+    ['#af7233', '#ffcb78'],
   ];
   const lines = palette.map((colors, k) =>
     Array.from({ length: count }, (_, i) => {
@@ -117,65 +117,52 @@ function setupFlow() {
       const r = 1.25 + .72 * Math.cos(angle);
       return { x: r * Math.cos(s), y: r * Math.sin(s), z: .72 * Math.sin(angle), colors };
     }));
-  const segments = lines.flatMap((line, k) => line.map((start, i) =>
-    ({ start, end: line[(i + 1) % count], phase: i / count + k / 3 })));
+  const segments = lines.flatMap(line => line.map((start, i) =>
+    ({ start, end: line[(i + 1) % count] })));
 
   let time = 0;
   let width, height;
   function draw() {
     if (!width || !height) return;
     const phase = time * tau;
-    const a = .31 * Math.sin(phase);
-    const b = .25 * Math.sin(phase * 2);
-    const c = .28 * Math.sin(phase * 2 + .5);
-    const yaw = 5 * Math.PI / 12 - .45 * Math.sin(phase);
-    const pitch = .08 - .1 * Math.cos(phase);
-    const ca = Math.cos(yaw), sa = Math.sin(yaw);
-    const cp = Math.cos(pitch), sp = Math.sin(pitch);
-    let left = Infinity, right = -Infinity, bottom = Infinity, top = -Infinity;
+    const a = .5 * Math.sin(phase);
+    const b = .36 * Math.cos(phase);
+    const cp = Math.cos(.23), sp = Math.sin(.23);
     for (const line of lines) {
       for (const p of line) {
-        // The same three invertible unit-Jacobian shears advect every tube.
-        // Pushing the field forward by this flow Φ solves ∂t B = curl(u × B)
-        // with u = ∂t Φ ∘ Φ⁻¹. Only the core streamlines are rendered.
-        const x = p.x + a * Math.sin(1.55 * p.y + .6 * p.z);
-        const y = p.y + b * Math.sin(1.55 * p.z - .8 * x);
-        const z = p.z + c * Math.sin(1.35 * x + .5 * y);
-        const back = sa * x + ca * y;
-        p.u = 1.43 * (ca * x - sa * y);
-        p.v = sp * z - cp * back;
-        p.depth = sp * back + cp * z;
-        left = Math.min(left, p.u);
-        right = Math.max(right, p.u);
-        bottom = Math.min(bottom, p.v);
-        top = Math.max(top, p.v);
+        // Use a fixed frame throughout. The two transverse standing waves
+        // are successive shears, each with determinant one. The last shear
+        // preserves depth differences at crossings. Advecting the whole
+        // field by this flow Φ solves ∂t B = curl(u × B), u = ∂t Φ ∘ Φ⁻¹.
+        const y0 = cp * p.y - sp * p.z;
+        const z0 = sp * p.y + cp * p.z;
+        const x = p.x + a * Math.cos(1.95 * y0);
+        const y = y0 + b * Math.cos(1.65 * x);
+        p.u = 1.35 * x - .253;
+        p.v = -y;
+        p.depth = z0 + .25 * Math.sin(phase + x + .5 * y);
       }
     }
-    const scale = Math.min(width / (right - left + .58), height / (top - bottom + .55));
-    const radius = scale * .102;
+    const scale = Math.min(width / 6.65, height / 4.74);
+    const radius = scale * .11;
     ctx.clearRect(0, 0, width, height);
     ctx.save();
-    ctx.translate((width - (left + right) * scale) / 2, (height - (top + bottom) * scale) / 2);
+    ctx.translate(width / 2, height / 2);
     for (const s of segments) s.depth = s.start.depth + s.end.depth;
     segments.sort((a, b) => a.depth - b.depth);
     ctx.lineCap = 'round';
     ctx.lineWidth = radius * 2;
-    for (const { start, end, phase: offset } of segments) {
+    for (const { start, end } of segments) {
       const x = start.u * scale, y = start.v * scale;
       const dx = (end.u - start.u) * scale, dy = (end.v - start.v) * scale;
       const unit = radius / Math.max(Math.hypot(dx, dy), .001);
       const nx = -dy * unit, ny = dx * unit;
-      const highlight = .5 - .21 * (ny + .45 * nx) / radius;
+      // Constant cross-section shading, with no travelling light or tracer.
       const shade = ctx.createLinearGradient(x - nx, y - ny, x + nx, y + ny);
-      const colors = start.colors;
-      // A travelling highlight shows the common positive orientation.
-      const trail = (time * 3 - offset + 3) % 1;
-      const glint = Math.max(0, 1 - trail * 10) ** 2;
-      shade.addColorStop(0, colors[0]);
-      shade.addColorStop(highlight * .64, glint > .45 ? colors[2] : colors[1]);
-      shade.addColorStop(highlight, glint > .45 ? '#fff' : colors[2]);
-      shade.addColorStop(highlight + (1 - highlight) * (.34 + glint * .29), glint > .15 ? colors[2] : colors[1]);
-      shade.addColorStop(1, colors[0]);
+      shade.addColorStop(0, start.colors[0]);
+      shade.addColorStop(.34, start.colors[1]);
+      shade.addColorStop(.66, start.colors[1]);
+      shade.addColorStop(1, start.colors[0]);
       ctx.beginPath();
       ctx.moveTo(x, y);
       ctx.lineTo(x + dx, y + dy);
@@ -185,12 +172,12 @@ function setupFlow() {
     ctx.restore();
   }
 
-  let running = !reduceMotion.matches;
+  let running = false;
   let visible = false;
   let tick = 0;
   let last = 0;
   function advance(now) {
-    if (last) time = (time + Math.min(now - last, 80) / 14000) % 1;
+    if (last) time = (time + Math.min(now - last, 80) / 9800) % 1;
     last = now;
     slider.value = Math.round(time * 1000);
     draw();
@@ -428,7 +415,7 @@ function setupClique() {
   button.addEventListener('click', () => {
     target = 1 - target;
     button.setAttribute('aria-expanded', String(Boolean(target)));
-    button.textContent = target ? 'reset' : 'show';
+    button.textContent = target ? 'Reset' : 'Show';
     canvas.setAttribute('aria-label', target
       ? 'A maximum clique of eight vertices in red. Four bright matching edges have weight one, all other edges have weight zero. The helicity lower bound is eight.'
       : overview);
