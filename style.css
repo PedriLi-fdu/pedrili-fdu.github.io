@@ -261,16 +261,58 @@ h2 { font-size: clamp(2.4rem, 5vw, 4rem); line-height: 1.05; letter-spacing: -.0
 #sudoku .clue { background: #37588a; }
 #sudoku .answer { color: transparent; }
 #sudoku.solved .answer { color: var(--red); }
-.clique, .wiring { padding: 15px clamp(1rem, 3vw, 2.5rem); }
-.network { fill: #627ca8; stroke: #617aa3; stroke-width: 1.3; }
-.network path, .pairs, .strands { fill: none; }
-.pairs { stroke: #9fb6df; stroke-width: 2.5; }
-.pairs .selected { stroke: var(--red); stroke-width: 7; }
-.vertices circle { fill: #142239; stroke: var(--blue); stroke-width: 2; }
-.vertices text, .wiring text { text-anchor: middle; dominant-baseline: central; font: 600 16px var(--mono); }
-.vertices text { fill: white; }
-.papers .terms button { font: italic 1.1rem var(--serif); padding: .15rem .45rem; }
-.terms sub { font: .68em var(--serif); }
+.wiring { padding: 15px clamp(1rem, 3vw, 2.5rem); }
+.strands { fill: none; }
+.wiring text { text-anchor: middle; dominant-baseline: central; font: 600 16px var(--mono); }
+
+.clique-inequality { white-space: nowrap; }
+.clique-stage { position: relative; container-type: inline-size; }
+#clique-graph { display: block; width: 100%; height: 100%; scroll-margin-top: calc(var(--nav-height) + 1rem); }
+.clique-math sub { font-size: .67em; line-height: 0; }
+#clique-result {
+  position: absolute;
+  inset: 0;
+  color: #f8f6f2;
+  font-family: Georgia, "Times New Roman", serif;
+}
+.clique-math {
+  position: absolute;
+  inset: 0 2% 0 50%;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: .58em;
+  font-size: 1rem;
+  font-size: clamp(.93rem, 4.8cqw, 1.18rem);
+}
+.bound-title, .unit-edges {
+  font: .7rem/1.3 var(--mono);
+  font-size: clamp(.61rem, 3.1cqw, .76rem);
+  color: #c2dbff;
+}
+.bound-title { letter-spacing: .07em; text-transform: uppercase; }
+.quotient { display: flex; align-items: center; gap: .5em; }
+.fraction { display: grid; line-height: 1.35; text-align: center; }
+.fraction > :first-child { border-bottom: 1px solid currentColor; }
+.fraction > :last-child { padding-inline: .25em; }
+.clique-math strong { font-size: 1.48em; font-weight: 500; color: #ff91a1; line-height: 1.2; }
+.unit-edges {
+  position: absolute;
+  bottom: 8%;
+  width: 51%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .55em;
+}
+.unit-edges::before { content: ""; width: 1.45em; height: 3px; background: #ff9c9c; border-radius: 2px; }
+.clique-stats { display: flex; gap: 1em; font: .92rem/1.2 Georgia, serif; color: #c2dbff; }
+.clique-stats sub { font-size: .68em; }
+.papers #show-clique { min-width: 4.3em; margin-left: .55em; }
+@media (max-width: 360px) {
+  .clique-stats { font-size: .84rem; gap: .65em; }
+  .papers #show-clique { margin-left: 0; }
+}
 .wiring rect { fill: #719eff0b; stroke: #bccdf17d; stroke-dasharray: 4 6; }
 .strands path { stroke-linecap: round; stroke-width: 6; }
 .steps { fill: #b8ccef; }
@@ -430,7 +472,7 @@ h2 { font-size: clamp(2.4rem, 5vw, 4rem); line-height: 1.05; letter-spacing: -.0
 @media (max-width: 510px) {
   :root { --nav-height: 65px; }
   .papers figcaption, .papers figcaption > :last-child { font-size: .75rem; gap: .35rem; }
-  .papers button, .papers .terms button { padding-inline: .4rem; }
+  .papers button { padding-inline: .4rem; }
 }
 @media (orientation: portrait) and (max-width: 510px) and (max-height: 650px) {
   .intro { --intro-top: 5rem; row-gap: 1rem; padding-bottom: .75rem; }

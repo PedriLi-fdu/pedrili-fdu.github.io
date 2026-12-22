@@ -7,8 +7,8 @@
   <meta name="theme-color" content="#14161b">
   <title>Jingqi Li · Mathematics</title>
   <link rel="icon" href="assets/jingqi-li-mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=status-new">
-  <script defer src="site.js?v=mobile1"></script>
+  <link rel="stylesheet" href="style.css?v=clique1">
+  <script defer src="site.js?v=clique1"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -156,40 +156,28 @@
             </li>
             <li>
               <figure>
-                <svg class="clique" viewBox="0 0 410 230" role="img" aria-label="A four-vertex clique. Each term of the Pfaffian highlights two edges that share no vertex.">
-                  <g class="network">
-                    <path d="M15 85 55 24 149 46 234 13 318 71 369 42 394 142 339 199 256 181 175 215 88 153 17 178Z"/>
-                    <path d="M15 85 149 46 175 215 17 178 M55 24 88 153 15 85 M234 13 256 181 369 42 M318 71 339 199 M318 71 394 142 256 181"/>
-                    <g>
-                      <circle cx="15" cy="85" r="4"/><circle cx="55" cy="24" r="4"/>
-                      <circle cx="234" cy="13" r="4"/><circle cx="369" cy="42" r="4"/>
-                      <circle cx="394" cy="142" r="4"/><circle cx="339" cy="199" r="4"/>
-                      <circle cx="175" cy="215" r="4"/><circle cx="17" cy="178" r="4"/>
-                    </g>
-                  </g>
-                  <g class="pairs">
-                    <path d="M149 46 318 71 M256 181 88 153"/>
-                    <path d="M149 46 256 181 M318 71 88 153"/>
-                    <path d="M149 46 88 153 M318 71 256 181"/>
-                  </g>
-                  <g class="vertices">
-                    <circle cx="149" cy="46" r="16"/><circle cx="318" cy="71" r="16"/>
-                    <circle cx="256" cy="181" r="16"/><circle cx="88" cy="153" r="16"/>
-                    <text x="149" y="46">1</text><text x="318" y="71">2</text>
-                    <text x="256" y="181">3</text><text x="88" y="153">4</text>
-                  </g>
-                </svg>
-                <figcaption>
-                  <div class="terms" role="group" aria-label="Highlight a matching">
-                    <button type="button" aria-pressed="true">a<sub>12</sub>a<sub>34</sub></button> −
-                    <button type="button" aria-pressed="false">a<sub>13</sub>a<sub>24</sub></button> +
-                    <button type="button" aria-pressed="false">a<sub>14</sub>a<sub>23</sub></button>
+                <div class="clique-stage">
+                  <canvas id="clique-graph" role="img" aria-label="A 9-regular graph with 384 vertices in a cycle of 48 clusters. Each cluster is a complete graph on eight vertices, connected to each neighboring cluster by a matching."></canvas>
+                  <div id="clique-result" hidden>
+                    <span class="unit-edges" title="These four edges have weight one. All other edges have weight zero.">4 edges of weight 1</span>
+                    <div class="clique-math">
+                      <span class="bound-title">Helicity bound</span>
+                      <span><i>E</i> = 4 &ensp; <i>T</i><sub>2</sub> = 6</span>
+                      <span class="quotient">
+                        <span class="fraction"><span>2<i>E</i>²</span><span><i>E</i>² − 2<i>T</i><sub>2</sub></span></span> = 8
+                      </span>
+                      <strong><i>ω</i>(<i>G</i>) ≥ 8</strong>
+                    </div>
                   </div>
+                </div>
+                <figcaption>
+                  <span class="clique-stats"><span><i>n</i> = 384</span><span><i>d</i> = 9</span><span>λ<sub>min</sub> = −3</span></span>
+                  <button type="button" id="show-clique" aria-controls="clique-result" aria-description="Highlight a maximum clique and its helicity bound." aria-expanded="false">show</button>
                 </figcaption>
               </figure>
               <h3><a href="https://arxiv.org/abs/2611.17168">Discrete Helicity on Graphs: Pfaffian Energies and Clique Bounds</a></h3>
               <p class="byline">Jingqi Li <span>arXiv:2611.17168</span></p>
-              <p>Each term pairs the four vertices of a clique along two disjoint edges. Summing squared Pfaffians over cliques gives an energy that helps bound the clique number.</p>
+              <p>For <i>d</i>-regular graphs with smallest adjacency eigenvalue at least −3, I use helicity to prove <span class="clique-inequality"><i>ω</i>(<i>G</i>) ≥ <i>d</i>/4 − <i>O</i>(1)</span>. The coefficient 1/4 is optimal.</p>
             </li>
             <li>
               <figure>

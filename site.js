@@ -213,10 +213,183 @@ function setupChoices(group, render) {
   select(buttons[0], 0);
 }
 
-const pairs = document.querySelectorAll('.pairs path');
-setupChoices('.terms', index => {
-  pairs.forEach((pair, position) => pair.classList.toggle('selected', index === position));
-});
+// C_48 □ K_8. Vertices (i,j) share a clique for fixed i; consecutive
+// cliques are joined by j-to-j edges. Thus d = 7 + 2 and λmin = −1 − 2.
+// A clique crossing two layers has at most two vertices, so ω = 8.
+function setupClique() {
+  const canvas = document.querySelector('#clique-graph');
+  const context = canvas.getContext('2d');
+  const button = document.querySelector('#show-clique');
+  const result = document.querySelector('#clique-result');
+  const overview = canvas.getAttribute('aria-label');
+  const layers = 48;
+  const order = 8;
+  const selected = 20;
+  const turn = Math.PI * 2;
+  const mix = (a, b, t) => a + (b - a) * t;
+  function smooth(t, start, end) {
+    const x = Math.max(0, Math.min(1, (t - start) / (end - start)));
+    return x * x * (3 - 2 * x);
+  }
+
+  let width, height, groups;
+  let progress = 0;
+  let target = 0;
+  let animation = 0;
+  let lastTime;
+
+  function resize() {
+    width = canvas.clientWidth;
+    height = canvas.clientHeight;
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 3);
+    canvas.width = Math.round(width * pixelRatio);
+    canvas.height = Math.round(height * pixelRatio);
+    context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    // Half a step separates the two strands where the figure eight crosses.
+    groups = Array.from({ length: layers }, (_, i) => {
+      const a = turn * (i + .5) / layers;
+      const x = width * (.5 + .395 * Math.cos(a));
+      const y = height * (.5 + .333 * Math.sin(2 * a));
+      const points = Array.from({ length: order }, (_, j) => {
+        const angle = j * turn / order;
+        return [x + .0665 * width * Math.cos(angle), y + .115 * height * Math.sin(angle)];
+      });
+      return { x, y, points };
+    });
+    draw();
+  }
+
+  function edge(a, b) {
+    context.moveTo(...a);
+    context.lineTo(...b);
+  }
+
+  function complete(points) {
+    context.beginPath();
+    for (let i = 0; i < order; i++) {
+      for (let j = 0; j < i; j++) edge(points[i], points[j]);
+    }
+    context.stroke();
+  }
+
+  function vertices(points, radius) {
+    context.beginPath();
+    for (const [x, y] of points) {
+      context.moveTo(x + radius, y);
+      context.arc(x, y, radius, 0, turn);
+    }
+    context.fill();
+  }
+
+  // Brief radial strokes follow the zoom, disappearing before the numbers arrive.
+  function streaks(x, y, radius, t) {
+    context.globalAlpha = .65 * Math.sin(Math.PI * t);
+    context.fillStyle = '#c5e6ff';
+    for (let i = 0; i < 24; i++) {
+      const a = i * turn / 24;
+      const r = radius + 8 + (i * 7 % 13) + 14 * t;
+      const end = r + (i % 3 === 0 ? 64 : 32) * (1 - t);
+      context.beginPath();
+      context.moveTo(x + r * Math.cos(a), y + r * Math.sin(a));
+      context.lineTo(x + end * Math.cos(a - .009), y + end * Math.sin(a - .009));
+      context.lineTo(x + end * Math.cos(a + .009), y + end * Math.sin(a + .009));
+      context.fill();
+    }
+  }
+
+  function draw() {
+    const t = progress;
+    const red = smooth(t, 0, .11);
+    const zoom = smooth(t, .18, .69);
+    const pop = zoom - smooth(t, .69, .88);
+    const stretch = Math.sin(Math.PI * zoom);
+    const source = groups[selected];
+    const x = mix(source.x, width * .255, zoom);
+    const y = mix(source.y, height * .45, zoom) + 4 * pop;
+    const radius = Math.min(.202 * width, .322 * height);
+    const rx = mix(.0665 * width, radius, zoom) * (1 + .055 * pop - .13 * stretch);
+    const ry = mix(.115 * height, radius, zoom) * (1 + .075 * pop + .26 * stretch);
+    const angle = -Math.PI / 8 * zoom - .08 * stretch;
+    const focus = source.points.map((_, j) => {
+      const a = angle + j * turn / order;
+      return [x + rx * Math.cos(a), y + ry * Math.sin(a)];
+    });
+
+    // Move the camera around the chosen clique. Its 16 external edges stay attached.
+    const scale = 1 + 1.55 * zoom;
+    const points = groups.map((group, i) => i === selected ? focus :
+      group.points.map(([u, v]) => [x + (u - source.x) * scale, y + (v - source.y) * scale]));
+    context.clearRect(0, 0, width, height);
+    context.lineCap = 'round';
+    context.strokeStyle = '#9cd2ff';
+    context.fillStyle = '#d6efff';
+    context.lineWidth = .55;
+    const fade = 1 - .37 * red - .56 * zoom;
+    context.globalAlpha = .54 * fade;
+    for (let i = 0; i < layers; i++) {
+      if (i !== selected) complete(points[i]);
+      context.beginPath();
+      const next = points[(i + 1) % layers];
+      points[i].forEach((p, j) => edge(p, next[j]));
+      context.stroke();
+    }
+    context.globalAlpha = fade;
+    points.forEach((group, i) => { if (i !== selected) vertices(group, 1.18); });
+    if (zoom > 0 && zoom < 1) streaks(x, y, Math.max(rx, ry), zoom);
+
+    // First mark all 28 edges red, then emphasize the four unit matching edges.
+    context.globalAlpha = .54 + .4 * red - .25 * zoom;
+    context.strokeStyle = t ? '#ff475e' : '#9cd2ff';
+    context.lineWidth = .55 + .83 * red;
+    complete(focus);
+    if (t > .61) {
+      context.globalAlpha = smooth(t, .61, .82);
+      context.strokeStyle = '#ff9c9c';
+      context.lineWidth = 3.4;
+      context.beginPath();
+      for (let j = 0; j < order; j += 2) edge(focus[j], focus[j + 1]);
+      context.stroke();
+    }
+    context.globalAlpha = 1;
+    context.fillStyle = t ? '#ff5066' : '#d6efff';
+    vertices(focus, 1.18 + 1.15 * red + 2.8 * zoom);
+    if (t) {
+      context.strokeStyle = '#ffd3d7';
+      context.lineWidth = .95 * red;
+      context.stroke();
+    }
+
+    // Eq. (27): E = 4, T₂ = C(4,2) = 6, hence 2E²/(E²−2T₂) = 8.
+    const reveal = smooth(t, .72, 1);
+    result.hidden = !reveal;
+    result.style.opacity = reveal;
+    result.style.transform = 'translateY(' + (1 - reveal) * 6 + 'px)';
+  }
+
+  function step(now) {
+    const elapsed = Math.max(0, now - lastTime);
+    lastTime = now;
+    progress = target ? Math.min(1, progress + elapsed / 1100) : Math.max(0, progress - elapsed / 540);
+    if (reduceMotion.matches) progress = target;
+    draw();
+    animation = progress === target ? 0 : requestAnimationFrame(step);
+  }
+
+  button.addEventListener('click', () => {
+    target = 1 - target;
+    button.setAttribute('aria-expanded', String(Boolean(target)));
+    button.textContent = target ? 'reset' : 'show';
+    canvas.setAttribute('aria-label', target
+      ? 'A maximum clique of eight vertices in red. Four bright matching edges have weight one, all other edges have weight zero. The helicity lower bound is eight.'
+      : overview);
+    cancelAnimationFrame(animation);
+    lastTime = performance.now();
+    step(lastTime);
+  });
+  new ResizeObserver(resize).observe(canvas);
+  resize();
+}
+setupClique();
 
 const strands = document.querySelector('.strands');
 const steps = document.querySelector('.steps');
