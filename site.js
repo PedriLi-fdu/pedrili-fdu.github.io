@@ -152,7 +152,7 @@ function setupFlow() {
       }
     }
     const scale = Math.min(width / 7.5, height / 5.4);
-    const radius = scale * .12;
+    const radius = scale * .06;
     ctx.clearRect(0, 0, width, height);
     ctx.save();
     ctx.translate(width / 2, height / 2);
