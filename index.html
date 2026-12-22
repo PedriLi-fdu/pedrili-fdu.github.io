@@ -7,8 +7,8 @@
   <meta name="theme-color" content="#14161b">
   <title>Jingqi Li · Mathematics</title>
   <link rel="icon" href="assets/jingqi-li-mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=clique1">
-  <script defer src="site.js?v=clique1"></script>
+  <link rel="stylesheet" href="style.css?v=motion2">
+  <script defer src="site.js?v=motion2"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -132,9 +132,16 @@
           <ol class="papers">
             <li>
               <figure>
-                <canvas id="diagram" role="img" aria-label="A Hopf link. The two loops pass through one another once."></canvas>
-                <figcaption>
-                  <label class="angle">Rotate <input id="angle" type="range" min="-180" max="180" value="0" aria-label="Rotate the Hopf link"></label>
+                <canvas id="diagram" role="img" aria-label="Three vortex tubes carried by an incompressible flow. Every pair of core streamlines stays linked once."></canvas>
+                <figcaption class="flow-controls">
+                  <button type="button" id="flow-toggle" aria-controls="diagram" aria-label="Play flow">
+                    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                      <path class="play" d="M3 1.5 14 8 3 14.5Z"/>
+                      <path class="pause" d="M3 2h3.5v12H3zm6.5 0H13v12H9.5z"/>
+                    </svg>
+                  </button>
+                  <input id="flow-time" type="range" min="0" max="1000" value="0" aria-label="Flow time" aria-controls="diagram">
+                  <span title="Linking number of each pair">lk = 1</span>
                 </figcaption>
               </figure>
               <h3><a href="https://arxiv.org/abs/2611.35559">Discrete Helicity: A Linking Explanation on Triangulations and Algorithms</a></h3>
@@ -162,16 +169,11 @@
                     <span class="unit-edges" title="These four edges have weight one. All other edges have weight zero.">4 edges of weight 1</span>
                     <div class="clique-math">
                       <span class="bound-title">Helicity bound</span>
-                      <span><i>E</i> = 4 &ensp; <i>T</i><sub>2</sub> = 6</span>
-                      <span class="quotient">
-                        <span class="fraction"><span>2<i>E</i>²</span><span><i>E</i>² − 2<i>T</i><sub>2</sub></span></span> = 8
-                      </span>
-                      <strong><i>ω</i>(<i>G</i>) ≥ 8</strong>
+                      <strong><i>ω</i>(<i>G</i>) ≥ <i>f</i>(<i>A</i>) = 8</strong>
                     </div>
                   </div>
                 </div>
                 <figcaption>
-                  <span class="clique-stats"><span><i>n</i> = 384</span><span><i>d</i> = 9</span><span>λ<sub>min</sub> = −3</span></span>
                   <button type="button" id="show-clique" aria-controls="clique-result" aria-description="Highlight a maximum clique and its helicity bound." aria-expanded="false">show</button>
                 </figcaption>
               </figure>

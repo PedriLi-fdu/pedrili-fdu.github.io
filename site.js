@@ -94,81 +94,147 @@ document.addEventListener('click', event => {
   }
 });
 
-const canvas = document.querySelector('#diagram');
-const angle = document.querySelector('#angle');
-const context = canvas.getContext('2d');
-
-if (context) {
-  const count = 240;
-  const circles = [
-    { offset: -0.5, vertical: false, colors: ['#3156ad', '#719ded', '#d0e9ff'] },
-    { offset: 0.5, vertical: true, colors: ['#972845', '#ef597b', '#ffc1c6'] },
+// Three oriented (1,−1) curves on a torus, so each pair links once.
+// In each thin solid torus use longitude s and offsets u,v in (r,z).
+// A smooth bump(u,v) * ∂s / r is solenoidal since the volume form is r ds du dv.
+function setupFlow() {
+  const canvas = document.querySelector('#diagram');
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const slider = document.querySelector('#flow-time');
+  const play = document.querySelector('#flow-toggle');
+  const tau = 2 * Math.PI;
+  const count = 168;
+  const palette = [
+    ['#244787', '#629bf6', '#cceaff'],
+    ['#962c50', '#f26282', '#ffd1d1'],
+    ['#a3612e', '#ffbb60', '#fff3c6'],
   ];
-  function drawLink() {
-    const width = canvas.clientWidth;
-    const height = canvas.clientHeight;
+  const lines = palette.map((colors, k) =>
+    Array.from({ length: count }, (_, i) => {
+      const s = i * tau / count;
+      const angle = k * tau / 3 - s;
+      const r = 1.25 + .72 * Math.cos(angle);
+      return { x: r * Math.cos(s), y: r * Math.sin(s), z: .72 * Math.sin(angle), colors };
+    }));
+  const segments = lines.flatMap((line, k) => line.map((start, i) =>
+    ({ start, end: line[(i + 1) % count], phase: i / count + k / 3 })));
+
+  let time = 0;
+  let width, height;
+  function draw() {
+    if (!width || !height) return;
+    const phase = time * tau;
+    const a = .31 * Math.sin(phase);
+    const b = .25 * Math.sin(phase * 2);
+    const c = .28 * Math.sin(phase * 2 + .5);
+    const yaw = 5 * Math.PI / 12 - .45 * Math.sin(phase);
+    const pitch = .08 - .1 * Math.cos(phase);
+    const ca = Math.cos(yaw), sa = Math.sin(yaw);
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
+    let left = Infinity, right = -Infinity, bottom = Infinity, top = -Infinity;
+    for (const line of lines) {
+      for (const p of line) {
+        // The same three invertible unit-Jacobian shears advect every tube.
+        // Pushing the field forward by this flow Φ solves ∂t B = curl(u × B)
+        // with u = ∂t Φ ∘ Φ⁻¹. Only the core streamlines are rendered.
+        const x = p.x + a * Math.sin(1.55 * p.y + .6 * p.z);
+        const y = p.y + b * Math.sin(1.55 * p.z - .8 * x);
+        const z = p.z + c * Math.sin(1.35 * x + .5 * y);
+        const back = sa * x + ca * y;
+        p.u = 1.43 * (ca * x - sa * y);
+        p.v = sp * z - cp * back;
+        p.depth = sp * back + cp * z;
+        left = Math.min(left, p.u);
+        right = Math.max(right, p.u);
+        bottom = Math.min(bottom, p.v);
+        top = Math.max(top, p.v);
+      }
+    }
+    const scale = Math.min(width / (right - left + .58), height / (top - bottom + .55));
+    const radius = scale * .102;
+    ctx.clearRect(0, 0, width, height);
+    ctx.save();
+    ctx.translate((width - (left + right) * scale) / 2, (height - (top + bottom) * scale) / 2);
+    for (const s of segments) s.depth = s.start.depth + s.end.depth;
+    segments.sort((a, b) => a.depth - b.depth);
+    ctx.lineCap = 'round';
+    ctx.lineWidth = radius * 2;
+    for (const { start, end, phase: offset } of segments) {
+      const x = start.u * scale, y = start.v * scale;
+      const dx = (end.u - start.u) * scale, dy = (end.v - start.v) * scale;
+      const unit = radius / Math.max(Math.hypot(dx, dy), .001);
+      const nx = -dy * unit, ny = dx * unit;
+      const highlight = .5 - .21 * (ny + .45 * nx) / radius;
+      const shade = ctx.createLinearGradient(x - nx, y - ny, x + nx, y + ny);
+      const colors = start.colors;
+      // A travelling highlight shows the common positive orientation.
+      const trail = (time * 3 - offset + 3) % 1;
+      const glint = Math.max(0, 1 - trail * 10) ** 2;
+      shade.addColorStop(0, colors[0]);
+      shade.addColorStop(highlight * .64, glint > .45 ? colors[2] : colors[1]);
+      shade.addColorStop(highlight, glint > .45 ? '#fff' : colors[2]);
+      shade.addColorStop(highlight + (1 - highlight) * (.34 + glint * .29), glint > .15 ? colors[2] : colors[1]);
+      shade.addColorStop(1, colors[0]);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + dx, y + dy);
+      ctx.strokeStyle = shade;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  let running = !reduceMotion.matches;
+  let visible = false;
+  let tick = 0;
+  let last = 0;
+  function advance(now) {
+    if (last) time = (time + Math.min(now - last, 80) / 14000) % 1;
+    last = now;
+    slider.value = Math.round(time * 1000);
+    draw();
+    tick = requestAnimationFrame(advance);
+  }
+  function sync() {
+    play.classList.toggle('playing', running);
+    play.setAttribute('aria-label', running ? 'Pause flow' : 'Play flow');
+    cancelAnimationFrame(tick);
+    last = 0;
+    if (running && visible && !document.hidden) tick = requestAnimationFrame(advance);
+  }
+  function pause() {
+    running = false;
+    sync();
+  }
+  play.addEventListener('click', () => {
+    running = !running;
+    sync();
+  });
+  slider.addEventListener('pointerdown', pause);
+  slider.addEventListener('input', () => {
+    pause();
+    time = slider.valueAsNumber / 1000;
+    draw();
+  });
+  reduceMotion.addListener(() => { if (reduceMotion.matches) pause(); });
+  document.addEventListener('visibilitychange', sync);
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    sync();
+  }).observe(canvas);
+  new ResizeObserver(() => {
+    width = canvas.clientWidth;
+    height = canvas.clientHeight;
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
-    context.scale(ratio, ratio);
-
-    const turn = angle.valueAsNumber * Math.PI / 180 - 0.42;
-    const yawCos = Math.cos(turn);
-    const yawSin = Math.sin(turn);
-    const pitchCos = Math.cos(0.72);
-    const pitchSin = Math.sin(0.72);
-    const size = Math.min(width / 3.7, height / 2.7);
-    const segments = [];
-
-    for (const { offset, vertical, colors } of circles) {
-      const points = Array.from({ length: count }, (_, index) => {
-        const t = index * 2 * Math.PI / count;
-        const x = offset + Math.cos(t);
-        const y = vertical ? 0 : Math.sin(t);
-        const z = vertical ? Math.sin(t) : 0;
-        const depth = z * yawCos - x * yawSin;
-        return {
-          x: width / 2 + (x * yawCos + z * yawSin) * size,
-          y: height / 2 - (y * pitchCos - depth * pitchSin) * size,
-          depth: y * pitchSin + depth * pitchCos,
-        };
-      });
-      for (const [index, start] of points.entries()) {
-        const end = points[(index + 1) % count];
-        segments.push({ start, end, colors, depth: (start.depth + end.depth) / 2 });
-      }
-    }
-
-    segments.sort((a, b) => a.depth - b.depth);
-    context.lineCap = 'round';
-    const radius = size * .12;
-    for (const { start, end, colors } of segments) {
-      // Shade across the tube, perpendicular to each projected segment.
-      const dx = end.x - start.x;
-      const dy = end.y - start.y;
-      const scale = radius / Math.max(Math.hypot(dx, dy), .001);
-      const nx = -dy * scale;
-      const ny = dx * scale;
-      const highlight = .5 - .23 * (ny + .45 * nx) / radius;
-      const paint = context.createLinearGradient(start.x - nx, start.y - ny, start.x + nx, start.y + ny);
-      paint.addColorStop(0, colors[0]);
-      paint.addColorStop(highlight * .65, colors[1]);
-      paint.addColorStop(highlight, colors[2]);
-      paint.addColorStop(highlight + .17, colors[1]);
-      paint.addColorStop(1, colors[0]);
-      context.beginPath();
-      context.moveTo(start.x, start.y);
-      context.lineTo(end.x, end.y);
-      context.strokeStyle = paint;
-      context.lineWidth = radius * 2;
-      context.stroke();
-    }
-  }
-
-  angle.addEventListener('input', drawLink);
-  new ResizeObserver(drawLink).observe(canvas);
-  drawLink();
+    ctx.scale(ratio, ratio);
+    draw();
+  }).observe(canvas);
+  sync();
 }
+setupFlow();
 
 // Figure 1 of arXiv:2612.06985. Zero marks a cell left blank in the paper.
 const clues = [
@@ -188,6 +254,7 @@ for (const [row, line] of clues.entries()) {
     const cell = document.createElement('span');
     cell.className = value === '0' ? 'answer' : 'clue';
     cell.textContent = value === '0' ? solution[row][column] : value;
+    if (value === '0') cell.style.setProperty('--delay', (row + column) * 12 + 'ms');
     board.append(cell);
   }
 }
@@ -281,22 +348,6 @@ function setupClique() {
     context.fill();
   }
 
-  // Brief radial strokes follow the zoom, disappearing before the numbers arrive.
-  function streaks(x, y, radius, t) {
-    context.globalAlpha = .65 * Math.sin(Math.PI * t);
-    context.fillStyle = '#c5e6ff';
-    for (let i = 0; i < 24; i++) {
-      const a = i * turn / 24;
-      const r = radius + 8 + (i * 7 % 13) + 14 * t;
-      const end = r + (i % 3 === 0 ? 64 : 32) * (1 - t);
-      context.beginPath();
-      context.moveTo(x + r * Math.cos(a), y + r * Math.sin(a));
-      context.lineTo(x + end * Math.cos(a - .009), y + end * Math.sin(a - .009));
-      context.lineTo(x + end * Math.cos(a + .009), y + end * Math.sin(a + .009));
-      context.fill();
-    }
-  }
-
   function draw() {
     const t = progress;
     const red = smooth(t, 0, .11);
@@ -335,7 +386,6 @@ function setupClique() {
     }
     context.globalAlpha = fade;
     points.forEach((group, i) => { if (i !== selected) vertices(group, 1.18); });
-    if (zoom > 0 && zoom < 1) streaks(x, y, Math.max(rx, ry), zoom);
 
     // First mark all 28 edges red, then emphasize the four unit matching edges.
     context.globalAlpha = .54 + .4 * red - .25 * zoom;
@@ -402,33 +452,75 @@ function addDiagramText(parent, value, x, y, color) {
   label.setAttribute('fill', color);
   label.textContent = value;
   parent.append(label);
+  return label;
 }
 
-// Example 2.19 of arXiv:2605.26009. Each digit swaps two adjacent positions.
-setupChoices('.words', (_, word) => {
-  strands.replaceChildren();
-  steps.replaceChildren();
-  const order = [0, 1, 2, 3];
-  const level = position => 52 + 46 * position;
-  const paths = order.map(position => 'M32 ' + level(position) + ' H40');
-  for (const [step, digit] of [...word].entries()) {
-    const i = Number(digit) - 1;
-    const x = 40 + step * 60;
-    const before = order.slice();
-    [order[i], order[i + 1]] = [order[i + 1], order[i]];
-    order.forEach((strand, position) => {
-      const start = level(before.indexOf(strand));
-      const end = level(position);
-      paths[strand] += ` C${x + 30} ${start} ${x + 30} ${end} ${x + 60} ${end}`;
-    });
-    addDiagramText(steps, digit, x + 30, 28, step < 3 ? '#ff96a7' : '#c9d8f5');
-  }
-  paths.forEach((path, strand) => {
-    const wire = document.createElementNS(strands.namespaceURI, 'path');
-    wire.setAttribute('d', path + ' H408');
-    wire.setAttribute('stroke', colors[strand]);
-    strands.append(wire);
-    addDiagramText(strands, strand + 1, 14, level(strand), colors[strand]);
-    addDiagramText(strands, strand + 1, 426, level(order.indexOf(strand)), colors[strand]);
+// Example 2.19 of arXiv:2605.26009. Track each strand by identity, not by lane.
+function setupBraid() {
+  const words = Array.from(document.querySelectorAll('.words button'), b => b.textContent);
+  const level = lane => 52 + 46 * lane;
+  const routes = words.map(word => {
+    const order = [0, 1, 2, 3];
+    const lanes = order.map(i => [i]);
+    for (const digit of word) {
+      const i = Number(digit) - 1;
+      [order[i], order[i + 1]] = [order[i + 1], order[i]];
+      order.forEach((strand, lane) => lanes[strand].push(lane));
+    }
+    return lanes;
   });
-});
+  // Keep the same stacking order through the projected triple crossing.
+  const wires = colors.map((color, i) => {
+    const wire = document.createElementNS(strands.namespaceURI, 'path');
+    wire.setAttribute('stroke', color);
+    strands.append(wire);
+    addDiagramText(strands, i + 1, 14, level(i), color);
+    addDiagramText(strands, i + 1, 426, level(routes[0][i].at(-1)), color);
+    return wire;
+  });
+  const labels = [...words[0]].map((digit, i) =>
+    addDiagramText(steps, digit, 70 + 60 * i, 28, i < 3 ? '#ff96a7' : '#c9d8f5'));
+
+  let progress = 0;
+  let target = 0;
+  let lastTime = 0;
+  let frame = 0;
+  function draw() {
+    const t = progress * progress * (3 - 2 * progress);
+    wires.forEach((wire, i) => {
+      if (i === 3 && wire.hasAttribute('d')) return;
+      const heights = routes[0][i].map((lane, j) =>
+        level(lane + t * (routes[1][i][j] - lane)));
+      // Round the two moving joins so crossings glide across lane boundaries.
+      const slope = i < 3 ? (1 - i) * 46 * t * (1 - t) : 0;
+      const tangent = [0, slope, slope, 0, 0, 0, 0];
+      let path = `M32 ${heights[0]} H40`;
+      for (let j = 1; j < heights.length; j++) {
+        const x = 40 + 60 * j;
+        path += ` C${x - 30} ${heights[j - 1] + tangent[j - 1]} ${x - 30} ${heights[j] - tangent[j]} ${x} ${heights[j]}`;
+      }
+      wire.setAttribute('d', path + ' H408');
+    });
+    for (let i = 0; i < 3; i++) {
+      labels[i].textContent = words[t < .5 ? 0 : 1][i];
+      labels[i].setAttribute('opacity', Math.abs(1 - 2 * t));
+    }
+  }
+  function advance(now) {
+    const dt = Math.max(0, now - lastTime) / 1050;
+    lastTime = now;
+    progress = reduceMotion.matches ? target :
+      target ? Math.min(1, progress + dt) : Math.max(0, progress - dt);
+    draw();
+    frame = progress === target ? 0 : requestAnimationFrame(advance);
+  }
+  draw();
+  setupChoices('.words', index => {
+    if (index === target) return;
+    target = index;
+    cancelAnimationFrame(frame);
+    lastTime = performance.now();
+    advance(lastTime);
+  });
+}
+setupBraid();
