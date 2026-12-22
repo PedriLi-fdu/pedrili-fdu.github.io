@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Jingqi Li monogram</title>
+  <rect width="64" height="64" rx="12" fill="#182d59"/>
+  <defs>
+    <path id="j" d="M23 15h20m-7 0v22c0 9-5.3 14-12.5 14C17 51 12 47 12 41"/>
+  </defs>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M23 25v17h28" stroke="#ff6b82" stroke-width="4.5"/>
+    <use href="#j" stroke="#182d59" stroke-width="9.5"/>
+    <use href="#j" stroke="#f6f4e9" stroke-width="4.5"/>
+  </g>
+  <circle cx="50.8" cy="15" r="2.25" fill="#ff6b82"/>
+</svg>
