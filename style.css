@@ -305,11 +305,18 @@ h2 { font-size: clamp(2.4rem, 5vw, 4rem); line-height: 1.05; letter-spacing: -.0
 @media (max-width: 740px) and (orientation: portrait), (max-width: 540px) {
   .status .scene-copy, .research .scene-copy, .contact .scene-copy { width: 100%; max-width: none; }
   .scene {
+    overflow: hidden;
     --reveal: clamp(242px, 42svh, 420px);
     --shade: linear-gradient(0deg, #0e131d, #0e131d05 53%);
   }
   .research { --reveal: max(42svh, calc(64vw + var(--nav-height))); }
-  .backdrop { position: absolute; bottom: auto; margin: 0; height: calc(var(--reveal) + 4rem); }
+  .backdrop {
+    position: absolute;
+    bottom: auto;
+    margin: 0;
+    height: calc(var(--reveal) + 4rem);
+    transform-origin: center 20%;
+  }
   .scene .backdrop img { width: 100%; }
   .status .backdrop img { object-position: 20% 15%; }
   .research .backdrop img { object-position: 50% 5%; }
@@ -325,6 +332,12 @@ h2 { font-size: clamp(2.4rem, 5vw, 4rem); line-height: 1.05; letter-spacing: -.0
   .contact { align-items: end; }
   .contact .backdrop { height: calc(67svh - var(--nav-height)); }
   .contact .scene-inner { padding-bottom: 14svh; }
+  @supports not (height: 1svh) {
+    .scene { --reveal: clamp(242px, 42vh, 420px); }
+    .research { --reveal: max(42vh, calc(64vw + var(--nav-height))); }
+    .contact .backdrop { height: calc(67vh - var(--nav-height)); }
+    .contact .scene-inner { padding-bottom: 14vh; }
+  }
   .footer .wrap { flex-wrap: wrap; }
   .footer details { order: 1; width: 100%; text-align: left; }
 }
@@ -356,6 +369,7 @@ h2 { font-size: clamp(2.4rem, 5vw, 4rem); line-height: 1.05; letter-spacing: -.0
   .contact p, .contact .text-link { font-size: .9rem; }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .hero-art image { transform-origin: center; }
   ::view-transition-old(root), ::view-transition-new(root) {
     animation-duration: .5s;
     animation-timing-function: cubic-bezier(.22, .7, .24, 1);

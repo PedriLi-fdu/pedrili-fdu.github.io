@@ -1,40 +1,97 @@
 const masthead = document.querySelector('.masthead');
-const navigation = Array.from(masthead.querySelectorAll('nav a'), link => ({
-  link,
-  section: document.querySelector(link.hash),
-}));
+const stadium = document.querySelector('.hero-art');
+const navigation = Array.from(masthead.querySelectorAll('nav a'), link => {
+  const section = document.querySelector(link.hash);
+  return { link, section, photo: section.querySelector('.backdrop') };
+});
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const stacked = matchMedia('(max-width: 740px) and (orientation: portrait), (max-width: 540px)');
+const sideways = matchMedia('(orientation: landscape) and (max-height: 560px) and (pointer: coarse)');
+let frame = 0;
+let slide;
 
-function updateNavigation() {
-  masthead.classList.toggle('scrolled', window.scrollY > 24);
-  const active = navigation.findLast(({ section }) => section.getBoundingClientRect().top <= innerHeight * .45);
-  for (const item of navigation) {
-    if (item === active) item.link.setAttribute('aria-current', 'location');
-    else item.link.removeAttribute('aria-current');
+function movePhoto(photo, y, zoom) {
+  photo.style.transform = y || zoom ? `translate3d(0, ${y}px, 0) scale(${1 + zoom})` : '';
+}
+
+// The photo moves more slowly than its heading. At each anchor the original crop is exact.
+function updateView() {
+  frame = 0;
+  const mobile = !reduceMotion.matches && (stacked.matches || sideways.matches);
+  const height = window.innerHeight;
+  const navHeight = mobile ? masthead.offsetHeight : 0;
+  const tops = navigation.map(({ section }) => section.getBoundingClientRect().top);
+  const scroll = Math.max(0, window.scrollY);
+  const travel = mobile ? Math.min(scroll, height) : 0;
+  movePhoto(stadium, travel * .35, .14 * travel / height);
+
+  let active;
+  navigation.forEach((item, i) => {
+    const top = tops[i];
+    if (top <= height * .45) active = item;
+    if (mobile && stacked.matches && Math.abs(top) < height) {
+      // Pin the top edge under the navbar, then let the photo recede behind the text.
+      const enter = Math.max(0, top);
+      const exit = Math.max(0, -top);
+      const y = -Math.min(enter, navHeight) - .18 * Math.max(0, enter - navHeight) + .38 * exit;
+      movePhoto(item.photo, y, (.18 * enter + .11 * exit) / height);
+    } else {
+      item.photo.style.transform = '';
+    }
+  });
+  masthead.classList.toggle('scrolled', scroll > 24);
+  for (const { link } of navigation) {
+    if (link === active?.link) link.setAttribute('aria-current', 'location');
+    else link.removeAttribute('aria-current');
+  }
+  if (!mobile && slide) {
+    slide.cancel();
+    slide = null;
   }
 }
-window.addEventListener('scroll', updateNavigation, { passive: true });
-window.addEventListener('resize', updateNavigation);
-updateNavigation();
 
-// Keep ordinary scrolling and fragment links. Only deliberate section jumps slide sideways.
-const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+function scheduleView() {
+  if (!frame) frame = requestAnimationFrame(updateView);
+}
+window.addEventListener('scroll', scheduleView, { passive: true });
+window.addEventListener('resize', scheduleView);
+window.addEventListener('pageshow', scheduleView);
+reduceMotion.addListener(scheduleView);
+updateView();
+
+// Keep native scrolling. Only deliberate section jumps slide sideways.
 document.addEventListener('click', event => {
   const link = event.target.closest('a[href^="#"]');
-  if (!link || !document.startViewTransition || reduceMotion.matches ||
+  if (!link || reduceMotion.matches ||
       event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   const destination = document.querySelector(link.hash);
   const distance = destination?.getBoundingClientRect().top;
   if (!destination || Math.abs(distance) < 2) return;
-  event.preventDefault();
   const root = document.documentElement;
-  root.style.setProperty('--direction', Math.sign(distance));
-  document.startViewTransition(() => {
+  const direction = Math.sign(distance);
+  function jump() {
     root.style.scrollBehavior = 'auto';
     location.hash = link.hash;
-    destination.scrollIntoView({ behavior: 'instant' });
+    destination.scrollIntoView();
     root.style.removeProperty('scroll-behavior');
-    updateNavigation();
-  });
+    updateView();
+  }
+  if (document.startViewTransition) {
+    event.preventDefault();
+    root.style.setProperty('--direction', direction);
+    document.startViewTransition(jump);
+  } else if (stacked.matches || sideways.matches) {
+    // Animate the inner photo independently of its scroll-driven wrapper on older phones.
+    const image = destination.querySelector('.backdrop img, .hero-art image');
+    if (!image?.animate) return;
+    event.preventDefault();
+    slide?.cancel();
+    jump();
+    slide = image.animate([
+      { transform: `translateX(${direction * 6}%) scale(1.14)` },
+      { transform: 'translateX(0%) scale(1)' },
+    ], { duration: 500, easing: 'cubic-bezier(.22, .7, .24, 1)' });
+  }
 });
 
 const canvas = document.querySelector('#diagram');
