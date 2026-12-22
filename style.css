@@ -50,9 +50,11 @@ a:hover { color: var(--green); }
 .masthead nav a[aria-current] { color: #ffafbd; text-decoration: underline; text-underline-offset: .48em; }
 .wordmark { display: inline-flex; align-items: center; min-height: 44px; }
 .wordmark img { display: block; }
-.masthead nav { display: flex; gap: clamp(1rem, 3vw, 2.5rem); }
+.masthead nav { display: flex; align-items: center; gap: clamp(1rem, 3vw, 2.5rem); }
 .masthead nav a { padding-block: .55rem; text-decoration: none; font-size: .87rem; }
 .masthead nav a:hover { color: #ffd4db; text-decoration: underline; }
+.masthead nav .kit { display: grid; place-items: center; min-width: 36px; margin-inline: -4px; }
+.kit:is(:hover, [aria-current]) svg { filter: drop-shadow(0 0 5px #f44b7277); }
 .hero { position: relative; isolation: isolate; overflow: hidden; color: #f8f5ef; background: #1c1f25; }
 .hero-art, .hero::before { position: absolute; inset: 0; }
 .hero-art {
@@ -266,11 +268,29 @@ h2 { font-size: clamp(2.4rem, 5vw, 4rem); line-height: 1.05; letter-spacing: -.0
 .strands path { stroke-linecap: round; stroke-width: 6; }
 .steps { fill: #b8ccef; }
 .papers .words button { font-family: var(--mono); }
-.contact { --shade: linear-gradient(90deg, #0e131dfc 3%, #0e131dbf 33%, #0e131d10 61%), linear-gradient(0deg, #0e131d91, transparent 55%); }
-.contact .backdrop img { object-position: 48% 3%; }
-.contact .scene-copy { max-width: 38%; }
+/* The jersey and temple photos share a portrait frame. Anchor both at the bottom. */
+.contact { --shade: linear-gradient(90deg, #0e131d 5%, #0e131d9c 34%, transparent 66%); }
+.contact .backdrop img, .tribute .backdrop img {
+  right: 0;
+  object-position: 56% bottom;
+  filter: grayscale(1);
+  -webkit-mask-image: linear-gradient(90deg, transparent, black 34%);
+  mask-image: linear-gradient(90deg, transparent, black 34%);
+}
+.contact .backdrop img {
+  width: min(76%, 87vh);
+  width: min(76%, (100dvh - var(--nav-height)) * .98);
+}
+.contact .scene-copy { max-width: 43%; }
 .contact p { color: #ebedf6; margin: 1.2rem 0 .7rem; font-size: 1.14rem; }
 .contact .text-link { overflow-wrap: anywhere; font-size: 1rem; color: #ffafbd; }
+.tribute { --shade: linear-gradient(90deg, #0e131de0, #0e131daa 36%, transparent 68%); }
+.tribute .backdrop img {
+  width: min(84%, 122vh);
+  width: min(84%, (100dvh - var(--nav-height)) * 1.36);
+}
+.tribute h2 { width: 51%; }
+.tribute h2 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 3px 7px #0006); }
 .footer { color: #dce0eb; font-size: .82rem; }
 .footer .wrap { border-top: 1px solid #bac6de3b; display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding-block: 1.1rem; }
 .footer details { max-width: 35rem; text-align: center; }
@@ -335,7 +355,10 @@ h2 { font-size: clamp(2.4rem, 5vw, 4rem); line-height: 1.05; letter-spacing: -.0
   .scene .backdrop img { width: 100%; }
   .status .backdrop img { object-position: 20% 15%; }
   .research .backdrop img { object-position: 50% 5%; }
-  .contact .backdrop img { object-position: 44% 6%; }
+  .tribute .backdrop img {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
   .scene-inner { padding-block: var(--reveal) 3rem; }
   .scene-inner::before {
     content: "";
@@ -344,21 +367,57 @@ h2 { font-size: clamp(2.4rem, 5vw, 4rem); line-height: 1.05; letter-spacing: -.0
     background: linear-gradient(180deg, transparent, #0e131dd9 5rem, #0e131d 10rem);
   }
   .scene-copy { position: relative; }
-  .contact { align-items: end; }
-  .contact .backdrop { height: calc(67svh - var(--nav-height)); }
-  .contact .scene-inner { padding-bottom: 14svh; }
+  .contact {
+    align-items: end;
+    --photo-height: calc(67vh - var(--nav-height));
+    --shade: linear-gradient(0deg, #0e131d, transparent 11%);
+  }
+  @supports (height: 1svh) {
+    .contact { --photo-height: calc(67svh - var(--nav-height)); }
+  }
+  .contact .backdrop { height: var(--photo-height); }
+  .contact .backdrop img {
+    /* Limit horizontal cropping on wide phones so both boots and the ball stay in view. */
+    width: min(100%, var(--photo-height));
+    inset-inline: 0;
+    margin-inline: auto;
+    object-position: 47% bottom;
+    --edge: clamp(0px, (100vw - var(--photo-height)) * 5, 13%);
+    --fade: linear-gradient(90deg, transparent, black var(--edge), black calc(100% - var(--edge)), transparent);
+    -webkit-mask-image: var(--fade);
+    mask-image: var(--fade);
+  }
+  .contact .scene-inner {
+    padding-top: calc(var(--photo-height) + var(--nav-height) + 1rem);
+    padding-bottom: clamp(1rem, 33svh - 12rem, 9svh);
+  }
+  .contact .scene-inner::before, .tribute .scene-inner::before { display: none; }
+  .tribute { --shade: linear-gradient(0deg, transparent 35%, #06091466 70%, #06091440); }
+  .tribute .backdrop { height: calc(100% - var(--nav-height)); }
+  .tribute .scene-inner { align-self: start; padding-block: 0; margin-top: calc(var(--nav-height) + 17svh); }
+  .tribute h2 { width: min(94%, 48svh); margin-inline: auto; }
   @supports not (height: 1svh) {
     .scene { --reveal: clamp(242px, 42vh, 420px); }
     .research { --reveal: max(42vh, calc(64vw + var(--nav-height))); }
-    .contact .backdrop { height: calc(67vh - var(--nav-height)); }
-    .contact .scene-inner { padding-bottom: 14vh; }
+    .contact .scene-inner { padding-bottom: clamp(1rem, 33vh - 12rem, 9vh); }
+    .tribute .scene-inner { margin-top: calc(var(--nav-height) + 17vh); }
+    .tribute h2 { width: min(94%, 48vh); }
   }
   .footer .wrap { flex-wrap: wrap; }
   .footer details { order: 1; width: 100%; text-align: left; }
 }
+@media (max-width: 540px) and (orientation: landscape) {
+  .tribute .backdrop img { width: 74%; -webkit-mask-image: linear-gradient(90deg, transparent, black 32%); mask-image: linear-gradient(90deg, transparent, black 32%); }
+  .tribute .scene-inner { align-self: center; margin-top: var(--nav-height); }
+  .tribute h2 { margin: 0; width: 50%; }
+}
 @media (max-width: 740px) and (max-height: 730px) {
   .intro-links { margin-top: .9rem; }
   .intro { padding-bottom: 1.5rem; }
+}
+@media (max-width: 370px) {
+  .masthead nav { gap: .68rem; }
+  .masthead nav a { font-size: .8rem; }
 }
 @media (max-width: 510px) {
   :root { --nav-height: 65px; }
